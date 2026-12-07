@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Schnee-Chaos in Rheine – Breakout</title>
+<style>
+  :root{
+    --navy:#0f2742; --ice:#e8f4fb; --blue:#2b7bb9; --blue2:#1d5f93;
+    --snow:#ffffff; --ok:#2e9d5b; --bad:#d4553b; --gold:#f2b632; --ink:#16324f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background: linear-gradient(180deg,#0f2742 0%,#24527d 55%,#8fbfe0 100%);
+    min-height:100vh; overflow-x:hidden;
+  }
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+  .wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:16px 14px 40px}
+  .top{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:600;gap:8px;flex-wrap:wrap}
+  .pill{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 12px;font-size:15px}
+  .card{background:var(--snow);border-radius:22px;padding:22px 20px;margin-top:14px;
+        box-shadow:0 10px 30px rgba(0,0,0,.25);position:relative}
+  h1{font-size:30px;margin:4px 0 10px;line-height:1.15}
+  h2{font-size:24px;margin:4px 0 10px}
+  p{font-size:19px;line-height:1.5;margin:8px 0}
+  .big{font-size:22px}
+  button{font:inherit;cursor:pointer;border:none}
+  .btn{background:var(--blue);color:#fff;font-size:20px;font-weight:700;padding:14px 22px;border-radius:14px;
+       box-shadow:0 4px 0 var(--blue2);margin-top:10px;touch-action:manipulation}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--blue2)}
+  .btn.ghost{background:#eef4f9;color:var(--ink);box-shadow:0 4px 0 #c9d8e5}
+  .btn.small{font-size:16px;padding:9px 14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+  .room{background:var(--ice);border-radius:18px;padding:16px;text-align:left;border:3px solid transparent;color:var(--ink)}
+  .room .ico{font-size:42px}
+  .room b{display:block;font-size:20px;margin-top:4px}
+  .room span{font-size:15px;opacity:.85}
+  .room.done{border-color:var(--ok);background:#e6f6ec}
+  .room.locked{opacity:.55}
+  .meter{display:flex;align-items:flex-end;gap:14px;margin:6px 0 4px}
+  .bar{width:46px;height:120px;border-radius:12px;background:#dfe9f2;position:relative;overflow:hidden;border:2px solid #c4d6e6}
+  .bar{background:#2b4f74}
+  .bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#fff,#cfe6f7);transition:height 1.2s}
+  .keys{display:flex;gap:8px;flex-wrap:wrap}
+  .key{background:#fff7df;border:2px dashed var(--gold);border-radius:12px;padding:6px 10px;font-weight:700;font-size:17px}
+  .key.empty{background:#f2f2f2;border-color:#ccc;color:#999}
+  .progress{display:flex;gap:6px;margin:4px 0 10px}
+  .progress i{flex:1;height:10px;border-radius:6px;background:#dfe9f2}
+  .progress i.on{background:var(--blue)}
+  .opts{display:grid;gap:10px;margin-top:12px}
+  .opt{background:var(--ice);border:3px solid #cfe2f1;border-radius:14px;padding:14px 16px;font-size:20px;text-align:left;color:var(--ink)}
+  .opt.sel{border-color:var(--blue);background:#d9ecfa}
+  .opt.wrong{border-color:var(--bad);background:#fde9e4}
+  .opt.right{border-color:var(--ok);background:#e2f5e9}
+  .grid2{grid-template-columns:1fr 1fr}
+  input.ans{font-size:26px;padding:12px 14px;border-radius:14px;border:3px solid #cfe2f1;width:100%;max-width:360px;letter-spacing:1px}
+  input.ans:focus{outline:none;border-color:var(--blue)}
+  .fb{min-height:30px;font-size:19px;font-weight:700;margin-top:10px}
+  .fb.ok{color:var(--ok)} .fb.no{color:var(--bad)}
+  .hint{background:#fff7df;border-left:6px solid var(--gold);padding:10px 14px;border-radius:10px;font-size:18px;margin-top:10px}
+  table.stw{border-collapse:collapse;margin:10px 0;font-size:22px}
+  table.stw th,table.stw td{border:2px solid #9fc2dd;padding:8px 12px;text-align:center}
+  table.stw th{background:#d9ecfa;font-size:17px}
+  .order-pool,.order-done{display:grid;gap:8px;margin-top:10px}
+  .order-done{min-height:20px}
+  .chip{background:var(--ice);border:3px solid #cfe2f1;border-radius:12px;padding:12px 14px;font-size:19px;text-align:left;color:var(--ink)}
+  .chip.placed{background:#d9ecfa;border-color:var(--blue)}
+  .chip .n{display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:28px;margin-right:8px;font-weight:700}
+  .match{display:grid;gap:10px;margin-top:10px}
+  .match .mrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ice);border-radius:12px;padding:8px 12px}
+  .match .w{font-size:22px;font-weight:700;min-width:110px}
+  .match select{font-size:18px;padding:8px;border-radius:10px;border:2px solid #9fc2dd;background:#fff}
+  .speak{background:#eef4f9;border-radius:50%;width:44px;height:44px;font-size:22px;flex:none}
+  .qhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .pop{animation:pop .5s}
+  @keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+  .bigkey{font-size:64px;text-align:center}
+  .codebox{font-size:46px;font-weight:800;text-align:center;letter-spacing:8px;color:var(--blue2)}
+  .mapwrap{border-radius:16px;overflow:hidden;border:3px solid #cfe2f1;margin-top:8px}
+  .map{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+  .bld,.fact{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .bld{transition:transform .2s;transform-box:fill-box;transform-origin:center bottom}
+  .bld:hover,.bld.active{transform:scale(1.08)}
+  .bld.locked{opacity:.75}
+  .bld:focus,.fact:focus{outline:none}
+  .fact:hover,.fact.active{filter:drop-shadow(0 0 6px #2b7bb9)}
+  .ring{fill:none;stroke:#2b7bb9;stroke-width:4;opacity:.6;transform-box:fill-box;transform-origin:center;animation:ring 1.8s ease-out infinite}
+  .ring.gold{stroke:#f2b632}
+  @keyframes ring{0%{transform:scale(.75);opacity:.8}100%{transform:scale(1.1);opacity:0}}
+  .info{background:var(--ice);border-radius:14px;padding:12px 14px;margin-top:10px;min-height:56px}
+  .info .btn{margin-top:10px}
+  .foot{color:#dfeaf4;font-size:14px;text-align:center;margin-top:24px}
+  .foot button{background:none;color:#dfeaf4;text-decoration:underline;font-size:14px}
+  .tag{display:inline-block;background:#d9ecfa;color:var(--blue2);font-weight:700;border-radius:8px;padding:3px 10px;font-size:15px}
+  .urkunde{border:6px double var(--gold);border-radius:16px;padding:18px;text-align:center;background:#fffdf5}
+  @media (max-width:480px){ h1{font-size:25px} p{font-size:18px} .grid2{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap">
+  <div class="top">
+    <span class="pill" id="snowpill">❄️ Schneehöhe: 3,00 m</span>
+    <span class="pill" id="timer">⏱️ 00:00</span>
+  </div>
+  <div id="app"></div>
+  <div class="foot">Schnee-Chaos in Rheine · Breakout für Klasse 4 ·
+    <button id="resetBtn">Neu starten</button></div>
+</div>
+
+<script>
+/* ================== INHALTE ================== */
+const ROOMS = [
+ {
+  id:"falkenhof", icon:"🏰", name:"Falkenhof", topic:"Geschichte von Rheine", key:"8",
+  intro:"Im Falkenhof liegt die alte Stadtchronik von Rheine. Der Schneesturm hat die Seiten durcheinandergewirbelt! Nur wer die Geschichte der Stadt kennt, findet den ersten Schlüssel.",
+  tasks:[
+   {type:"choice", q:"In einer alten Urkunde wird Rheine zum ersten Mal erwähnt. In welchem Jahr war das?",
+    options:["838","1327","1648","1975"], a:0,
+    hint:"Kaiser Ludwig der Fromme hat diese Urkunde unterschrieben. Das ist fast 1200 Jahre her!"},
+   {type:"choice", q:"Rheine klingt fast wie „Rhein“, liegt aber an einem anderen Fluss. An welchem?",
+    options:["Rhein","Ems","Weser","Elbe"], a:1,
+    hint:"Der Fluss hat nur drei Buchstaben."},
+   {type:"choice", q:"Warum haben sich früher Menschen genau hier angesiedelt?",
+    options:["Weil man an einer flachen Stelle (einer Furt) durch den Fluss gehen konnte","Weil man hier Gold gefunden hat","Weil es hier nie geschneit hat","Weil hier ein großer Bahnhof stand"], a:0,
+    hint:"Brücken gab es damals kaum. Wie kommt man dann über einen Fluss?"},
+   {type:"choice", q:"In der Saline Gottesgabe in Bentlage wurde früher etwas aus dem Wasser gewonnen. Das brauchen wir heute auch gegen Glatteis! Was ist es?",
+    options:["Zucker","Sand","Salz","Kohle"], a:2,
+    hint:"Der Streudienst verteilt es im Winter auf den Straßen."},
+   {type:"order", q:"Die Seiten der Chronik sind durcheinander! Tippt sie in die richtige Reihenfolge. Das Älteste kommt zuerst.",
+    items:["838 – Rheine wird zum ersten Mal in einer Urkunde erwähnt","1327 – Der Bischof von Münster gibt Rheine die Stadtrechte","1975 – Mesum und Elte werden Teil der Stadt Rheine","2026 – Das große Schnee-Chaos"],
+    hint:"Schaut auf die Jahreszahlen: die kleinste Zahl zuerst."},
+   {type:"input", lock:true, q:"🔒 Das Archivschloss öffnet sich nur mit dem Jahr, in dem Rheine eine Stadt wurde. Gebt es ein!",
+    answers:["1327"], numeric:true,
+    hint:"Schaut in die Chronik von eben: Wann gab der Bischof die Stadtrechte?"}
+  ]
+ },
+ {
+  id:"salzlager", icon:"🧂", name:"Streusalzlager", topic:"Zahlen bis 1 000 000", key:"3",
+  intro:"Im Streusalzlager herrscht Chaos! Die Lieferscheine sind nass geworden und die Zahlen kaum noch lesbar. Nur wer große Zahlen sicher lesen und schreiben kann, bekommt den zweiten Schlüssel.",
+  tasks:[
+   {type:"input", q:"Auf einem Lieferschein steht nur noch das Zahlwort: <b>dreihundertsiebentausendvierzig</b> Kilogramm Salz. Schreibt die Zahl mit Ziffern.",
+    answers:["307040"], numeric:true,
+    hint:"Erst die Tausender: dreihundertsieben-tausend = 307 000. Dann kommen noch 40 dazu."},
+   {type:"choice", q:"Ein Lastwagen bringt <b>645 218</b> kg Salz. Welchen Wert hat die Ziffer <b>4</b>?",
+    options:["400","4 000","40 000","400 000"], a:2,
+    hint:"Stellenwerttafel: HT – ZT – T – H – Z – E. Die 4 steht an der zweiten Stelle von links."},
+   {type:"input", q:"Welche Zahl steht in der Stellenwerttafel?",
+    table:{head:["HT","ZT","T","H","Z","E"], row:["7","0","9","0","3","6"]},
+    answers:["709036"], numeric:true,
+    hint:"Lest die Ziffern einfach von links nach rechts ab. Die Nullen nicht vergessen!"},
+   {type:"choice", q:"Wie schreibt man <b>520 015</b> als Zahlwort?",
+    options:["fünfhundertzwanzigtausendfünfzig","fünfhundertzwanzigtausendfünfzehn","fünfzigtausendzweihundertfünfzehn","fünfhundertzweitausendfünfzehn"], a:1,
+    hint:"520 000 = fünfhundertzwanzigtausend. Und 15 = fünfzehn."},
+   {type:"input", q:"Im Lager stehen <b>99 999</b> Säcke Salz. Ein Räumfahrzeug bringt noch <b>1</b> Sack dazu. Wie viele Säcke sind es jetzt?",
+    answers:["100000"], numeric:true,
+    hint:"Der Nachfolger von 99 999. Da springen ganz viele Stellen um!"},
+   {type:"order", q:"Sortiert die Salzberge nach ihrem Gewicht in kg. Tippt den <b>kleinsten</b> zuerst.",
+    items:["90 009 kg","99 900 kg","900 090 kg","909 000 kg"],
+    hint:"Zählt zuerst die Stellen. Sechsstellige Zahlen sind größer als fünfstellige."},
+   {type:"input", lock:true, q:"🔒 Das Tor des Lagers hat ein Zahlenschloss. Darauf steht: „Ich bin um 1 größer als die größte sechsstellige Zahl.“ Wie heißt die Zahl?",
+    answers:["1000000"], numeric:true,
+    hint:"Die größte sechsstellige Zahl ist 999 999. Und eins mehr ist …"}
+  ]
+ },
+ {
+  id:"bibliothek", icon:"📚", name:"Stadtbibliothek", topic:"Rechtschreibung mit FRESCH", key:"4",
+  intro:"Der Schneesturm hat Buchstaben von den Schildern der Bibliothek geweht! Mit euren FRESCH-Strategien (Schwingen, Verlängern, Ableiten, Merken) bringt ihr sie zurück und holt euch den dritten Schlüssel.",
+  tasks:[
+   {type:"choice", tag:"Schwingen", q:"Schwingt das Wort <b>Schneeräumfahrzeug</b>. Wie viele Silben hat es?",
+    options:["3","4","5","6"], a:1,
+    hint:"Sprecht langsam und schwingt mit: Schnee – räum – …"},
+   {type:"choice", tag:"Verlängern", q:"Hinter der Bibliothek liegt ein riesiger Schnee<b>ber_</b>. Welcher Buchstabe fehlt?",
+    options:["g","k"], a:0, cols:2,
+    hint:"Verlängert das Wort: ein Berg, viele …"},
+   {type:"choice", tag:"Verlängern", q:"Der <b>Wal_</b> am Emsufer ist tief verschneit. Welcher Buchstabe fehlt?",
+    options:["d","t"], a:0, cols:2,
+    hint:"Verlängert: ein Wal_, viele Wäl-…"},
+   {type:"choice", tag:"Ableiten", q:"Die <b>B__me</b> sind ganz weiß vom Schnee. Was fehlt?",
+    options:["äu","eu"], a:0, cols:2,
+    hint:"Leitet ab: Was ist die Einzahl? Ein B…m."},
+   {type:"choice", tag:"Ableiten", q:"Heute ist es noch <b>k_lter</b> als gestern. Was fehlt?",
+    options:["ä","e"], a:0, cols:2,
+    hint:"Leitet ab: Von welchem Wort kommt es? k…lt"},
+   {type:"match", tag:"Strategie-Check", q:"Welche Strategie hilft bei diesem Wort? Wählt aus.",
+    choices:["Schwingen","Verlängern","Ableiten","Merkwort"],
+    pairs:[["Zwerg","Verlängern"],["Mäuse","Ableiten"],["Vogel","Merkwort"],["Tomate","Schwingen"]],
+    hint:"Zwerg: Was hört man bei „Zwer-ge“? Mäuse: Woher kommt das äu? Vogel: Warum steht da ein V? Tomate: Kann man ganz einfach schwingen."},
+   {type:"input", lock:true, q:"🔒 Das Bücherschloss will ein Merkwort. Ein Tier mit Federn sucht im Schnee nach Futter: <b>V _ _ _ l</b>. Schreibt das ganze Wort!",
+    answers:["vogel"], numeric:false,
+    hint:"Es fliegt und zwitschert. Am Anfang steht ein V wie bei „Vater“."}
+  ]
+ }
+];
+const FINAL_CODE = ROOMS.map(r=>r.key).join("");
+
+/* ================== ZUSTAND ================== */
+const KEY = "schneechaos-rheine-v1";
+let S = load() || {started:false, start:null, done:{}, step:{}, finished:false, end:null};
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+const app = document.getElementById("app");
+const norm = (s,num)=> num ? String(s).replace(/[\s.,'’]/g,"") : String(s).trim().toLowerCase();
+
+/* ================== VORLESEN ================== */
+function speak(html){
+  try{
+    const t = html.replace(/<[^>]+>/g,"").replace(/_/g," Lücke ");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang="de-DE"; u.rate=0.9;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+const hasSpeech = typeof window.speechSynthesis !== "undefined";
+function speakBtn(text){
+  if(!hasSpeech) return "";
+  return `<button class="speak" title="Vorlesen" data-say="${encodeURIComponent(text)}">🔊</button>`;
+}
+app.addEventListener("click", e=>{
+  const b = e.target.closest("[data-say]");
+  if(b) speak(decodeURIComponent(b.dataset.say));
+});
+
+/* ================== ANZEIGEN ================== */
+function snowLeft(){
+  const n = Object.keys(S.done).length + (S.finished?1:0);
+  return Math.max(0, 3 - n*0.75);
+}
+function updateTop(){
+  document.getElementById("snowpill").textContent = "❄️ Schneehöhe: " + snowLeft().toFixed(2).replace(".",",") + " m";
+}
+function render(view, arg){
+  updateTop();
+  if(!S.started) return intro();
+  if(S.finished) return win();
+  if(view==="room") return room(arg);
+  if(view==="final") return finale();
+  hub();
+}
+
+function intro(){
+  app.innerHTML = `<div class="card pop">
+    <div class="qhead"><h1>❄️ Schnee-Chaos in Rheine!</h1>${speakBtn(introText)}</div>
+    <p class="big">${introText}</p>
+    <p>Eure Mission: Holt in <b>drei Gebäuden</b> je einen Schlüssel. Jeder Schlüssel hat eine Zahl.
+       Mit allen drei Zahlen startet ihr den großen Schneepflug <b>„Emsbär“</b>.</p>
+    <p>💡 Wenn ihr nicht weiterwisst, gibt es bei jeder Aufgabe einen Tipp.</p>
+    <button class="btn" id="go">Los geht's! 🚜</button>
+  </div>`;
+  document.getElementById("go").onclick = ()=>{ S.started=true; S.start=Date.now(); save(); render(); };
+}
+const introText = "Seit Tagen schneit es in Rheine ohne Pause. An manchen Stellen ist der Schnee schon 3 Meter hoch! Die Busse stehen still, die Schulen sind zu, und die Schneepflüge sind eingeschneit. Nur ihr könnt die Stadt jetzt noch retten!";
+
+const PLACES = {
+  falkenhof:{x:370,y:300, room:true},
+  salzlager:{x:100,y:190, room:true},
+  bibliothek:{x:260,y:215, room:true},
+  bauhof:{x:330,y:480, room:false}
+};
+const FACTS = {
+  ems:{icon:"🌊",name:"Die Ems",text:"Die Ems fließt mitten durch Rheine und weiter bis zur Nordsee. Früher konnte man sie hier an einer flachen Stelle, der Furt, zu Fuß durchqueren."},
+  wehr:{icon:"💧",name:"Das Emswehr",text:"Am Wehr staut sich die Ems. Hier lag früher die alte Furt, an der Rheine entstanden ist."},
+  saline:{icon:"🧂",name:"Saline Gottesgabe",text:"In Bentlage wurde früher Salz gewonnen. Am Gradierwerk tropft Salzwasser über Zweige, bis das Wasser verdunstet und das Salz übrig bleibt."},
+  kanal:{icon:"🚢",name:"Dortmund-Ems-Kanal",text:"Auf diesem Kanal fahren große Schiffe. Heute ist er allerdings zugefroren!"},
+  bahnhof:{icon:"🚆",name:"Bahnhof",text:"In Rheine treffen sich viele Bahnstrecken. Heute stehen alle Züge still – die Gleise sind zugeschneit."},
+  markt:{icon:"⛪",name:"Marktplatz",text:"Der Marktplatz ist das Herz der Altstadt. Normalerweise ist hier jetzt Weihnachtsmarkt – aber alles ist voller Schnee!"}
+};
+
+function house(x,y,w,h,wall,roof){
+  return `<rect x="${x-w/2}" y="${y-h}" width="${w}" height="${h}" fill="${wall}" stroke="#6b7f93" stroke-width="1.5"/>
+          <polygon points="${x-w/2-4},${y-h} ${x},${y-h-w*0.45} ${x+w/2+4},${y-h}" fill="${roof}" stroke="#6b7f93" stroke-width="1.5"/>
+          <polygon points="${x-w/2-4},${y-h} ${x},${y-h-w*0.45} ${x+w/2+4},${y-h} ${x+w/4},${y-h-w*0.2} ${x-w/4},${y-h-w*0.18}" fill="#fff"/>`;
+}
+function buildingArt(id){
+  const P=PLACES[id], x=P.x, y=P.y;
+  if(id==="falkenhof") return `
+    <rect x="${x-46}" y="${y-58}" width="92" height="58" fill="#d9b48a" stroke="#7a5a3a" stroke-width="2"/>
+    <polygon points="${x-46},${y-58} ${x-46},${y-70} ${x-34},${y-70} ${x-34},${y-82} ${x-20},${y-82} ${x-20},${y-94} ${x+20},${y-94} ${x+20},${y-82} ${x+34},${y-82} ${x+34},${y-70} ${x+46},${y-70} ${x+46},${y-58}" fill="#c99d6e" stroke="#7a5a3a" stroke-width="2"/>
+    <rect x="${x-20}" y="${y-98}" width="40" height="8" rx="4" fill="#fff"/><rect x="${x-34}" y="${y-86}" width="14" height="6" rx="3" fill="#fff"/><rect x="${x+20}" y="${y-86}" width="14" height="6" rx="3" fill="#fff"/>
+    <path d="M${x-10} ${y} v-22 a10 10 0 0 1 20 0 v22z" fill="#6b4a2b"/>
+    <rect x="${x-36}" y="${y-44}" width="14" height="16" fill="#fdf0b0" stroke="#7a5a3a"/><rect x="${x+22}" y="${y-44}" width="14" height="16" fill="#fdf0b0" stroke="#7a5a3a"/>`;
+  if(id==="salzlager") return `
+    <rect x="${x-50}" y="${y-48}" width="100" height="48" fill="#b9c9d8" stroke="#56708a" stroke-width="2"/>
+    <polygon points="${x-58},${y-48} ${x},${y-84} ${x+58},${y-48}" fill="#7d93a8" stroke="#56708a" stroke-width="2"/>
+    <polygon points="${x-58},${y-48} ${x},${y-84} ${x+58},${y-48} ${x+30},${y-60} ${x-28},${y-58}" fill="#fff"/>
+    <rect x="${x-18}" y="${y-34}" width="36" height="34" fill="#56708a"/>
+    <text x="${x}" y="${y-38}" text-anchor="middle" font-size="13" font-weight="800" fill="#2b3f55">SALZ</text>`;
+  if(id==="bibliothek") return `
+    <rect x="${x-54}" y="${y-52}" width="108" height="52" fill="#efe6d6" stroke="#8a7b62" stroke-width="2"/>
+    <polygon points="${x-60},${y-52} ${x},${y-80} ${x+60},${y-52}" fill="#d8c9ad" stroke="#8a7b62" stroke-width="2"/>
+    <polygon points="${x-60},${y-52} ${x},${y-80} ${x+60},${y-52} ${x+20},${y-62} ${x-24},${y-60}" fill="#fff"/>
+    ${[-40,-20,20,40].map(d=>`<rect x="${x+d-4}" y="${y-48}" width="8" height="44" fill="#fff" stroke="#8a7b62"/>`).join("")}
+    <rect x="${x-9}" y="${y-30}" width="18" height="30" fill="#7a5a3a"/>
+    <text x="${x}" y="${y-58}" text-anchor="middle" font-size="16">📖</text>`;
+  if(id==="bauhof") return `
+    <rect x="${x-58}" y="${y-46}" width="116" height="46" fill="#f2c36b" stroke="#a87a22" stroke-width="2"/>
+    <rect x="${x-62}" y="${y-56}" width="124" height="12" fill="#fff" rx="5"/>
+    ${[-34,0,34].map(d=>`<rect x="${x+d-14}" y="${y-36}" width="28" height="36" fill="#c98f2a"/><line x1="${x+d-14}" y1="${y-24}" x2="${x+d+14}" y2="${y-24}" stroke="#a87a22"/><line x1="${x+d-14}" y1="${y-12}" x2="${x+d+14}" y2="${y-12}" stroke="#a87a22"/>`).join("")}`;
+  return "";
+}
+function mapSVG(opts={}){
+  const done = S.done, all = ROOMS.every(r=>done[r.id]);
+  const left = snowLeft()/3; // 1 = voller Schnee
+  const label=(x,y,t,size=18)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="800" fill="#16324f" stroke="#fff" stroke-width="5" paint-order="stroke">${t}</text>`;
+  const decoHouses = [[40,330],[60,400],[130,450],[215,440],[230,520],[110,520],[400,410],[400,520],[530,500],[540,320],[420,120],[380,60],[300,110],[150,260],[230,300]]
+     .map(([x,y],i)=>house(x,y,22,16,["#f4d9c6","#dfe8c8","#f3e3b0","#e5d4ef"][i%4],["#b3574a","#8f5b3c","#5f7f9e"][i%3])).join("");
+  const trees = [[30,60],[90,40],[20,200],[290,420],[250,480],[560,200],[560,450],[420,550],[60,540],[330,380],[430,170],[320,40]]
+     .map(([x,y])=>`<g><polygon points="${x},${y-26} ${x-12},${y} ${x+12},${y}" fill="#3f7a5a"/><polygon points="${x},${y-26} ${x-7},${y-12} ${x+7},${y-12}" fill="#fff"/><rect x="${x-2}" y="${y}" width="4" height="6" fill="#7a5a3a"/></g>`).join("");
+  const rooms = ROOMS.map(r=>{
+    const P=PLACES[r.id], d=!!done[r.id];
+    const pile = d ? 4 : 22;
+    return `<g class="bld ${d?'isdone':''}" data-place="${r.id}" tabindex="0" role="button" aria-label="${r.name}">
+      ${d?'':`<circle class="ring" cx="${P.x}" cy="${P.y-40}" r="62"/>`}
+      <circle cx="${P.x}" cy="${P.y-40}" r="64" fill="transparent"/>
+      ${buildingArt(r.id)}
+      <ellipse cx="${P.x}" cy="${P.y+2}" rx="70" ry="${pile}" fill="#fff" opacity=".97"/>
+      ${label(P.x, P.y+(d?26:40), r.icon+" "+r.name, 20)}
+      ${d?`<g><circle cx="${P.x+56}" cy="${P.y-58}" r="17" fill="#2e9d5b" stroke="#fff" stroke-width="3"/><text x="${P.x+56}" y="${P.y-52}" text-anchor="middle" font-size="18" fill="#fff" font-weight="800">✓</text></g>`:""}
+    </g>`;}).join("");
+  const B=PLACES.bauhof;
+  const bauhof = `<g class="bld ${all?'':'locked'}" data-place="bauhof" tabindex="0" role="button" aria-label="Bauhof">
+      ${all && !opts.win ? `<circle class="ring gold" cx="${B.x}" cy="${B.y-30}" r="64"/>`:""}
+      <circle cx="${B.x}" cy="${B.y-30}" r="66" fill="transparent"/>
+      ${buildingArt("bauhof")}
+      <ellipse cx="${B.x}" cy="${B.y+2}" rx="76" ry="${opts.win?4:18}" fill="#fff"/>
+      ${label(B.x, B.y+36, "🚜 Bauhof "+(all?"":"🔒"), 20)}
+    </g>`;
+  const street = "M100 200 L260 220 L370 305 M260 220 L190 345 L330 470";
+  return `<svg viewBox="0 0 600 560" class="map" xmlns="http://www.w3.org/2000/svg">
+    <defs><pattern id="snowdots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="5" r="1.6" fill="#fff"/><circle cx="13" cy="13" r="1.2" fill="#fff"/></pattern></defs>
+    <rect width="600" height="560" fill="#e9f2f8"/>
+    <rect width="600" height="560" fill="url(#snowdots)"/>
+    <!-- Kanal -->
+    <g class="fact" data-fact="kanal"><path d="M592 -10 L578 570" stroke="#a9d3ee" stroke-width="22" fill="none"/>
+      <path d="M592 -10 L578 570" stroke="#e8f6ff" stroke-width="6" stroke-dasharray="14 10" fill="none"/>
+      ${label(560,110,"Kanal",15).replace('text-anchor="middle"','text-anchor="middle" transform="rotate(-88 560 110)"')}</g>
+    <!-- Ems -->
+    <g class="fact" data-fact="ems"><path d="M470 570 C 475 470, 482 400, 472 330 S 430 150, 500 -10" stroke="#7fbde6" stroke-width="40" fill="none" stroke-linecap="round"/>
+      <path d="M470 570 C 475 470, 482 400, 472 330 S 430 150, 500 -10" stroke="#cfeaf9" stroke-width="10" stroke-dasharray="4 26" fill="none"/>
+      ${label(470,120,"Ems",22)}</g>
+    <!-- Wehr -->
+    <g class="fact" data-fact="wehr"><line x1="446" y1="318" x2="500" y2="330" stroke="#fff" stroke-width="7" stroke-linecap="round"/><line x1="446" y1="318" x2="500" y2="330" stroke="#5c8fb3" stroke-width="2" stroke-dasharray="4 4"/></g>
+    <!-- Straßen -->
+    <path d="${street}" stroke="#c4cfd8" stroke-width="14" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="plowpath" d="${street}" stroke="#fff" stroke-width="3" stroke-dasharray="8 8" fill="none"/>
+    <!-- Bahn -->
+    <g class="fact" data-fact="bahnhof"><rect x="500" y="368" width="66" height="56" fill="transparent"/><path d="M600 420 L330 430 L0 440" stroke="#8a8f96" stroke-width="5" fill="none"/>
+      <path d="M600 420 L330 430 L0 440" stroke="#fff" stroke-width="2" stroke-dasharray="3 7" fill="none"/>
+      <rect x="508" y="392" width="52" height="26" fill="#d97a5a" stroke="#8f4a33" stroke-width="2"/><rect x="504" y="386" width="60" height="8" rx="4" fill="#fff"/>
+      ${label(534,384,"🚆",18)}</g>
+    <!-- Saline -->
+    <g class="fact" data-fact="saline"><rect x="140" y="55" width="140" height="75" fill="transparent"/><rect x="150" y="70" width="120" height="16" fill="#9b7b55" stroke="#6b5233" stroke-width="2"/>
+      ${[160,180,200,220,240,260].map(x=>`<line x1="${x}" y1="86" x2="${x}" y2="100" stroke="#6b5233" stroke-width="3"/>`).join("")}
+      <rect x="148" y="64" width="124" height="7" rx="3" fill="#fff"/>
+      ${label(210,52,"Saline Gottesgabe",14)}</g>
+    <!-- Markt -->
+    <g class="fact" data-fact="markt" transform="translate(-216,85)"><rect x="384" y="214" width="44" height="96" fill="transparent"/><rect x="398" y="248" width="16" height="40" fill="#c8b89c" stroke="#7d6b4d" stroke-width="2"/><polygon points="396,248 406,222 416,248" fill="#5f7f9e"/><polygon points="401,236 406,222 411,236" fill="#fff"/>
+      ${label(406,306,"Markt",13)}</g>
+    ${trees}${decoHouses}
+    ${label(70,250,"Bentlage",15)}${label(385,165,"Innenstadt",15)}
+    ${rooms}${bauhof}
+    ${opts.win?`<g><text font-size="40">🚜<animateMotion dur="7s" repeatCount="indefinite" rotate="0"><mpath href="#plowpath"/></animateMotion></text></g>`:""}
+    <!-- Schneedecke -->
+    <rect width="600" height="560" fill="#ffffff" opacity="${(left*0.35).toFixed(2)}" pointer-events="none"/>
+    <text x="590" y="552" text-anchor="end" font-size="11" fill="#6b7f93">vereinfachte Karte, nicht maßstabsgetreu</text>
+  </svg>`;
+}
+
+function hub(){
+  const all = ROOMS.every(r=>S.done[r.id]);
+  app.innerHTML = `<div class="card pop">
+    <div class="qhead"><h2>🗺️ Stadtplan von Rheine</h2>${speakBtn("Tippt auf ein Gebäude auf der Karte. Die Reihenfolge ist egal! Auch die Ems, der Kanal, die Saline, der Markt und der Bahnhof verraten euch etwas.")}</div>
+    <p style="margin-top:0">Tippt auf ein Gebäude! Auch die Ems, die Saline, der Markt und der Bahnhof verraten etwas. 👀</p>
+    <div class="mapwrap">${mapSVG()}</div>
+    <div id="info" class="info"><p style="margin:0">👆 Wählt ein Gebäude auf der Karte.</p></div>
+    <div class="keys" style="margin-top:12px">${ROOMS.map(r=> S.done[r.id]
+        ? `<span class="key">🔑 ${r.name}: ${r.key}</span>`
+        : `<span class="key empty">🔑 ${r.name}: ?</span>`).join("")}</div>
+  </div>`;
+  const info=document.getElementById("info");
+  const pick=(el)=>{
+    app.querySelectorAll(".bld,.fact").forEach(g=>g.classList.remove("active"));
+    el.classList.add("active");
+    const id=el.dataset.place, f=el.dataset.fact;
+    if(f){ const F=FACTS[f];
+      info.innerHTML=`<div class="qhead pop"><p style="margin:0"><b>${F.icon} ${F.name}</b><br>${F.text}</p>${speakBtn(F.name+". "+F.text)}</div>`; return; }
+    if(id==="bauhof"){
+      info.innerHTML = all
+        ? `<div class="pop"><p style="margin:0"><b>🚜 Bauhof</b><br>Hier wartet der Schneepflug „Emsbär“. Ihr habt alle drei Schlüssel!</p><button class="btn" id="enter">Zum Schneepflug!</button></div>`
+        : `<div class="pop"><p style="margin:0"><b>🚜 Bauhof 🔒</b><br>Das Tor ist zugeschneit. Holt zuerst alle drei Schlüssel! (${Object.keys(S.done).length} von 3)</p></div>`;
+      if(all) document.getElementById("enter").onclick=()=>render("final");
+      return; }
+    const r=ROOMS.find(x=>x.id===id), d=S.done[id];
+    info.innerHTML=`<div class="pop"><p style="margin:0"><b>${r.icon} ${r.name}</b> <span class="tag">${r.topic}</span><br>
+      ${d?`Geschafft! Euer Schlüssel hat die Zahl <b>${r.key}</b>. ✅`:r.intro}</p>
+      ${d?"":`<button class="btn" id="enter">Hineingehen 🚪</button>`}</div>`;
+    if(!d) document.getElementById("enter").onclick=()=>render("room",id);
+  };
+  app.querySelectorAll(".bld,.fact").forEach(g=>{
+    g.addEventListener("click",()=>pick(g));
+    g.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pick(g);} });
+  });
+}
+
+function room(id){
+  const r = ROOMS.find(x=>x.id===id);
+  const step = S.step[id] || 0;
+  if(S.done[id]) return roomDone(r);
+  if(step===0 && !S.step[id+"_seen"]){
+    app.innerHTML = `<div class="card pop">
+      <div class="qhead"><h2>${r.icon} ${r.name}</h2>${speakBtn(r.intro)}</div>
+      <span class="tag">${r.topic}</span>
+      <p class="big">${r.intro}</p>
+      <div class="row"><button class="btn" id="st">Rein ins Gebäude!</button>
+      <button class="btn ghost" id="back">Zurück zum Stadtplan</button></div></div>`;
+    document.getElementById("st").onclick=()=>{ S.step[id+"_seen"]=1; save(); room(id); };
+    document.getElementById("back").onclick=()=>render();
+    return;
+  }
+  task(r, step);
+}
+
+function task(r, i){
+  const t = r.tasks[i];
+  const prog = r.tasks.map((_,k)=>`<i class="${k<i?'on':''}"></i>`).join("");
+  let body = "";
+  if(t.table){
+    body += `<table class="stw"><tr>${t.table.head.map(h=>`<th>${h}</th>`).join("")}</tr><tr>${t.table.row.map(c=>`<td>${c}</td>`).join("")}</tr></table>`;
+  }
+  if(t.type==="choice"){
+    body += `<div class="opts ${t.cols===2?'grid2':''}">${t.options.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join("")}</div>`;
+  } else if(t.type==="input"){
+    body += `<div class="row" style="margin-top:12px"><input class="ans" id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" ${t.numeric?'inputmode="numeric"':''} placeholder="${t.numeric?'Zahl eingeben':'Wort eingeben'}">
+             <button class="btn" id="chk">Prüfen</button></div>`;
+  } else if(t.type==="order"){
+    body += `<div class="order-done" id="od"></div><div class="order-pool" id="op"></div>
+             <div class="row"><button class="btn ghost small" id="oreset">↺ Nochmal sortieren</button></div>`;
+  } else if(t.type==="match"){
+    body += `<div class="match">${t.pairs.map((p,k)=>`<div class="mrow"><span class="w">${p[0]}</span>
+       <select data-k="${k}"><option value="">– wählen –</option>${t.choices.map(c=>`<option>${c}</option>`).join("")}</select></div>`).join("")}</div>
+       <button class="btn" id="chk">Prüfen</button>`;
+  }
+  app.innerHTML = `<div class="card pop" id="tc">
+    <div class="row" style="justify-content:space-between"><span class="tag">${r.icon} ${r.name}${t.tag?' · '+t.tag:''}</span>
+      <span style="font-size:15px">Aufgabe ${i+1} von ${r.tasks.length}</span></div>
+    <div class="progress">${prog}</div>
+    <div class="qhead"><p class="big" style="margin-top:4px">${t.q}</p>${speakBtn(t.q)}</div>
+    ${body}
+    <div class="fb" id="fb"></div>
+    <div id="hintbox"></div>
+    <div class="row"><button class="btn ghost small" id="hintBtn">💡 Tipp</button>
+      <button class="btn ghost small" id="back">🗺️ Stadtplan</button></div>
+  </div>`;
+  document.getElementById("back").onclick=()=>render();
+  document.getElementById("hintBtn").onclick=()=>{
+    document.getElementById("hintbox").innerHTML = `<div class="hint pop">💡 ${t.hint}</div>`;
+  };
+  const fb = document.getElementById("fb");
+  const card = document.getElementById("tc");
+  const right = ()=>{
+    fb.className="fb ok"; fb.textContent = praise();
+    setTimeout(()=>{
+      S.step[r.id] = i+1;
+      if(i+1>=r.tasks.length){ S.done[r.id]=true; }
+      save(); render("room", r.id);
+    }, 1100);
+  };
+  const wrong = (msg)=>{
+    fb.className="fb no"; fb.textContent = msg || "Leider nicht richtig. Versucht es nochmal!";
+    card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+  };
+
+  if(t.type==="choice"){
+    card.querySelectorAll(".opt").forEach(b=> b.onclick=()=>{
+      const k=+b.dataset.k;
+      if(k===t.a){ b.classList.add("right"); card.querySelectorAll(".opt").forEach(x=>x.disabled=true); right(); }
+      else { b.classList.add("wrong"); b.disabled=true; wrong(); }
+    });
+  }
+  if(t.type==="input"){
+    const inp=document.getElementById("ans");
+    const check=()=>{
+      const v=norm(inp.value,t.numeric);
+      if(!v){ wrong("Bitte zuerst etwas eingeben."); return; }
+      if(t.answers.map(a=>norm(a,t.numeric)).includes(v)){ inp.disabled=true; right(); }
+      else wrong(t.lock ? "Das Schloss bleibt zu. Prüft eure Eingabe!" : null);
+    };
+    document.getElementById("chk").onclick=check;
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter") check(); });
+  }
+  if(t.type==="order"){
+    const od=document.getElementById("od"), op=document.getElementById("op");
+    let picked=[];
+    const pool = shuffle(t.items.map((x,k)=>k));
+    const draw=()=>{
+      od.innerHTML = picked.map((k,n)=>`<div class="chip placed"><span class="n">${n+1}</span>${t.items[k]}</div>`).join("");
+      op.innerHTML = pool.filter(k=>!picked.includes(k)).map(k=>`<button class="chip" data-k="${k}">${t.items[k]}</button>`).join("");
+      op.querySelectorAll("button").forEach(b=> b.onclick=()=>{
+        picked.push(+b.dataset.k); draw();
+        if(picked.length===t.items.length){
+          if(picked.every((k,n)=>k===n)) right();
+          else { wrong("Die Reihenfolge stimmt noch nicht. Tippt auf „Nochmal sortieren“."); }
+        }
+      });
+    };
+    document.getElementById("oreset").onclick=()=>{ picked=[]; fb.textContent=""; draw(); };
+    draw();
+  }
+  if(t.type==="match"){
+    document.getElementById("chk").onclick=()=>{
+      const sels=[...card.querySelectorAll("select")];
+      if(sels.some(s=>!s.value)){ wrong("Wählt bei jedem Wort eine Strategie aus."); return; }
+      let n=0;
+      sels.forEach(s=>{ const ok = s.value===t.pairs[+s.dataset.k][1]; s.style.borderColor= ok? "var(--ok)":"var(--bad)"; if(ok) n++; });
+      if(n===sels.length) right(); else wrong(`${n} von ${sels.length} richtig. Ändert die roten Felder!`);
+    };
+  }
+}
+
+function roomDone(r){
+  app.innerHTML = `<div class="card pop" style="text-align:center">
+    <h2>Geschafft! ${r.icon}</h2>
+    <div class="bigkey">🔑</div>
+    <p class="big">Ihr habt den Schlüssel aus dem <b>${r.name}</b> gefunden.</p>
+    <p>Auf dem Schlüssel steht die Zahl:</p>
+    <div class="codebox">${r.key}</div>
+    <p>Merkt euch die Zahl gut! Der Schnee ist schon ein Stück geschmolzen. ☀️</p>
+    <button class="btn" id="back">Zurück zum Stadtplan</button></div>`;
+  document.getElementById("back").onclick=()=>render();
+}
+
+function finale(){
+  const q = "Im Bauhof steht der große Schneepflug „Emsbär“. Er braucht einen dreistelligen Startcode. Gebt die Zahlen eurer Schlüssel in dieser Reihenfolge ein: Falkenhof, Streusalzlager, Stadtbibliothek.";
+  app.innerHTML = `<div class="card pop">
+    <div class="qhead"><h2>🚜 Der Bauhof</h2>${speakBtn(q)}</div>
+    <p class="big">${q}</p>
+    <p>🏰 Falkenhof → 🧂 Streusalzlager → 📚 Stadtbibliothek</p>
+    <div class="row"><input class="ans" id="ans" inputmode="numeric" maxlength="5" placeholder="Startcode" autocomplete="off">
+      <button class="btn" id="chk">Motor starten!</button></div>
+    <div class="fb" id="fb"></div>
+    <button class="btn ghost small" id="back">🗺️ Stadtplan</button></div>`;
+  const inp=document.getElementById("ans"), fb=document.getElementById("fb");
+  const check=()=>{
+    if(norm(inp.value,true)===FINAL_CODE){
+      S.finished=true; S.end=Date.now(); save(); render();
+    } else { fb.className="fb no"; fb.textContent="Der Motor stottert … Prüft die Reihenfolge der Zahlen!"; inp.classList.remove("shake"); void inp.offsetWidth; inp.classList.add("shake"); }
+  };
+  document.getElementById("chk").onclick=check;
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter") check(); });
+  document.getElementById("back").onclick=()=>render();
+}
+
+function win(){
+  const secs = Math.round(((S.end||Date.now())-S.start)/1000);
+  app.innerHTML = `<div class="card pop">
+    <div class="urkunde">
+      <div class="mapwrap" style="margin-bottom:10px">${mapSVG({win:true})}</div>
+      <h1>Rheine ist gerettet!</h1>
+      <p class="big">Der Schneepflug „Emsbär“ brummt los und räumt alle Straßen frei. Die Busse fahren wieder, und morgen ist wieder Schule. 😉</p>
+      <p>Ihr habt die Geschichte von Rheine gekannt, mit riesigen Zahlen gerechnet und richtig geschrieben wie echte Profis.</p>
+      <p><b>Eure Zeit: ${fmt(secs)}</b></p>
+      <p style="font-size:24px">🏅 Ihr seid die Schneeheldinnen und Schneehelden von Rheine! 🏅</p>
+    </div></div>`;
+  updateTop();
+}
+
+/* ================== HILFEN ================== */
+function praise(){ const p=["Super, richtig! ⭐","Klasse gemacht! ❄️","Genau! Weiter so! 🎉","Stark! Richtig! 💪","Perfekt! ☃️"]; return p[Math.floor(Math.random()*p.length)]; }
+function shuffle(a){ let b; do{ b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]];} } while(b.every((x,k)=>x===a[k]) && a.length>1); return b; }
+function fmt(s){ const m=Math.floor(s/60), r=s%60; return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0"); }
+
+setInterval(()=>{
+  const el=document.getElementById("timer");
+  if(!S.started){ el.textContent="⏱️ 00:00"; return; }
+  const s=Math.round(((S.finished?S.end:Date.now())-S.start)/1000);
+  el.textContent="⏱️ "+fmt(s);
+},1000);
+
+/* Neu starten: zweimal tippen (für die Lehrkraft) */
+(function(){
+  const b=document.getElementById("resetBtn"); let armed=false, tmo;
+  b.onclick=()=>{
+    if(!armed){ armed=true; b.textContent="Wirklich? Nochmal tippen"; tmo=setTimeout(()=>{armed=false;b.textContent="Neu starten";},3000); return; }
+    clearTimeout(tmo);
+    S={started:false,start:null,done:{},step:{},finished:false,end:null}; save();
+    armed=false; b.textContent="Neu starten"; render();
+  };
+})();
+
+/* ================== SCHNEEFALL ================== */
+(function(){
+  const c=document.getElementById("snow"), x=c.getContext("2d");
+  let W,H,fl=[];
+  const size=()=>{ W=c.width=innerWidth; H=c.height=innerHeight; };
+  size(); addEventListener("resize",size);
+  for(let i=0;i<70;i++) fl.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,s:.4+Math.random()*1.2,d:Math.random()*6});
+  (function loop(){
+    x.clearRect(0,0,W,H); x.fillStyle="rgba(255,255,255,.85)";
+    const amount = S.finished ? 0.15 : 0.4 + snowLeft()/3*0.6;
+    const n = Math.round(fl.length*amount);
+    for(let i=0;i<n;i++){ const f=fl[i];
+      f.y+=f.s; f.d+=0.01; f.x+=Math.sin(f.d)*0.5;
+      if(f.y>H){f.y=-5;f.x=Math.random()*W;}
+      x.beginPath(); x.arc(f.x,f.y,f.r,0,6.283); x.fill(); }
+    requestAnimationFrame(loop);
+  })();
+})();
+
+render();
+</script>
+</body>
+</html>
